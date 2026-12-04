@@ -1,0 +1,4 @@
+project_id = "chargebacklens"
+
+[functions.dodo-webhook]
+verify_jwt = false
