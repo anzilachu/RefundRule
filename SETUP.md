@@ -10,10 +10,12 @@ In your project's SQL Editor run each entire file in this order on the empty dat
 2. [Visa and Mastercard rule catalog](supabase/migrations/202612040002_dispute_rules.sql)
 
 3. [Verified checkout email ownership](supabase/migrations/202612040003_case_ownership.sql)
+4. [Expanded Visa and Mastercard scenario catalog](supabase/migrations/202612050001_dispute_rules_expanded.sql)
+5. [Corrected rule mappings and source references](supabase/migrations/202612050002_rules_corrections.sql)
 
-For an existing installation with the first two migrations applied, run only the third migration before deploying the updated webhook and app.
+If you already applied `202612050001_dispute_rules_expanded.sql`, run only `202612050002_rules_corrections.sql` before deploying the updated app. Do not rerun an earlier migration.
 
-The first migration creates the private case and checkout tables. The second seeds 16 network and scenario combinations. The Next.js server uses the service role to read and write records. Browsers receive a case-specific HttpOnly cookie for immediate guest access. Returning customers verify their checkout email through Supabase Auth. Evidence files stay with the customer.
+The first migration creates the private case and checkout tables. The second seeds the original network and scenario combinations. The fourth migration adds the expanded scenarios, and the fifth safely corrects catalog definitions in place. The Next.js server uses the service role to read and write records. Browsers receive a case-specific HttpOnly cookie for immediate guest access. Returning customers verify their checkout email through Supabase Auth. Evidence files stay with the customer.
 
 ## Configure passwordless My cases
 

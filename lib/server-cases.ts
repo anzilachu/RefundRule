@@ -142,13 +142,14 @@ function dateOrEmpty(value: unknown): value is string {
   return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10) === value
 }
 
-export function readProgress(body: Record<string, unknown>, options: string[]): Progress {
-  const { checked, stage, followUp, submittedOn } = body
+export function readProgress(body: Record<string, unknown>, options: string[], previous?: Progress): Progress {
+  const { checked, stage, followUp, submittedOn, letterDraft } = body
   if (!Array.isArray(checked) || checked.length > options.length ||
     checked.some(x => typeof x !== 'string' || !options.includes(x)) ||
     !['preparing', 'submitted', 'under_review', 'resolved'].includes(String(stage)) ||
-    !dateOrEmpty(followUp) || !dateOrEmpty(submittedOn)) {
+    !dateOrEmpty(followUp) || !dateOrEmpty(submittedOn) ||
+    (letterDraft !== undefined && (typeof letterDraft !== 'string' || letterDraft.length > 20000))) {
     throw new ApiError(400, 'Check your case stage, dates, and evidence selections.')
   }
-  return { checked: Array.from(new Set(checked)), stage: stage as Progress['stage'], followUp, submittedOn }
+  return { checked: Array.from(new Set(checked)), stage: stage as Progress['stage'], followUp, submittedOn, ...(letterDraft !== undefined ? { letterDraft } : previous?.letterDraft ? { letterDraft: previous.letterDraft } : {}) }
 }

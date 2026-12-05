@@ -49,6 +49,15 @@
 .case-details ol { list-style: decimal; }
 .case-details li { margin: 7px 0; }
 .case-letter { border-left: 3px solid var(--highlight); padding-left: 17px; margin-top: 16px; max-width: 75ch; overflow-wrap: anywhere; }
+.case-letter-editor { display:block; width:100%; min-height:300px; margin-top:16px; padding:16px; border:1px solid var(--border); border-radius:12px; background:white; color:var(--ink); font:inherit; line-height:1.55; resize:vertical; }
+.case-letter-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:12px; color:var(--subtle); font-size:.9rem; }
+.case-ready { color:var(--ink) !important; font-weight:550; }
+.case-evidence-guide { list-style:none !important; padding-left:0 !important; }
+.case-evidence-guide li { display:grid; gap:3px; padding:10px 0; border-bottom:1px solid var(--border); }
+.case-evidence-guide span { color:var(--subtle); }
+.case-template { margin:16px 0 22px; padding-top:14px; border-top:1px solid var(--border); }
+.case-template h3 { margin-top:0; }
+.case-template pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; line-height:1.55; color:var(--subtle); }
 .case-details .case-timeline { list-style: none; padding-left: 0; }
 .case-timeline time { display: inline-block; min-width: 115px; font-weight: 550; color: var(--ink); }
 .case-code { overflow-wrap: anywhere; font-size: .9rem; }

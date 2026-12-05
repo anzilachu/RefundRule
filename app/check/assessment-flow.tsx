@@ -15,6 +15,24 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="field"><span>{label}</span>{children}</label>
 }
 
+const scenarioGroups = Array.from(new Set(scenarios.map(scenario => scenario.category)))
+const sellerIssuePaths = [
+  ['undelivered', 'The order never arrived'],
+  ['counterfeit', 'The item may be counterfeit'],
+  ['damaged', 'The item was damaged or defective'],
+  ['description', 'The item or service was misrepresented'],
+  ['unauthorized', 'I did not authorize the payment'],
+] as const
+
+function ScenarioPicker({ value, change }: { value: string; change: (value: string) => void }) {
+  return <fieldset className="field scenario-picker"><legend>What happened?</legend><div className="scenario-groups">
+    {scenarioGroups.map(category => <section className="scenario-group" key={category} aria-labelledby={'scenario-' + category}>
+      <h2 id={'scenario-' + category}>{category}</h2>
+      <div className="scenario-options">{scenarios.filter(scenario => scenario.category === category).map(scenario => <button type="button" key={scenario.id} className={value === scenario.id ? 'scenario-option selected' : 'scenario-option'} aria-pressed={value === scenario.id} onClick={() => change(scenario.id)}><span className="scenario-label">{scenario.label}</span><span aria-hidden="true">→</span></button>)}</div>
+    </section>)}
+  </div></fieldset>
+}
+
 async function post(path: string, body?: unknown) {
   const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) })
   const data = await response.json().catch(() => null)
@@ -26,6 +44,7 @@ export function AssessmentFlow() {
   const [step, setStep] = useState<Step>('purchase')
   const [network, setNetwork] = useState<Facts['network'] | ''>('')
   const [scenario, setScenario] = useState('')
+  const [sellerIssue, setSellerIssue] = useState('')
   const [merchant, setMerchant] = useState('')
   const [country, setCountry] = useState('')
   const [currency, setCurrency] = useState('USD')
@@ -40,6 +59,7 @@ export function AssessmentFlow() {
   const [domestic, setDomestic] = useState<Choice>('')
   const [resolved, setResolved] = useState<Choice>('')
   const [report, setReport] = useState<Assessment | null>(null)
+  const [assessedFacts, setAssessedFacts] = useState<Partial<Facts> | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -63,12 +83,16 @@ export function AssessmentFlow() {
     event.preventDefault()
     const fields = new FormData(event.currentTarget as HTMLFormElement)
     if (step === 'purchase') {
+      if (!scenario) { setError('Choose the situation that best matches your purchase.'); return }
       setPurchaseDate(String(fields.get('purchaseDate') ?? ''))
       move('details')
       return
     }
+    if (scenario === 'misleading' && !sellerIssue) { setError('Choose the issue that best describes what happened.'); return }
+    const submittedScenario = scenario === 'misleading' ? sellerIssue : scenario
     const submitted = {
       ...facts,
+      scenario: submittedScenario,
       eventDate: String(fields.get('eventDate') ?? ''),
       ...(contacted === 'yes' && { contactDate: String(fields.get('contactDate') ?? '') }),
     }
@@ -79,6 +103,7 @@ export function AssessmentFlow() {
     try {
       const data = await post('/api/assess', submitted)
       setReport(data.assessment)
+      setAssessedFacts(submitted as Partial<Facts>)
       setSaved(null)
       move('report')
     } catch (err) { setError(err instanceof Error ? err.message : 'Please check your answers.') }
@@ -89,7 +114,7 @@ export function AssessmentFlow() {
     setBusy(true)
     setError('')
     try {
-      const id = saved ?? (await post('/api/cases', { answers: facts })).id
+      const id = saved ?? (await post('/api/cases', { answers: assessedFacts ?? facts })).id
       setSaved(id)
       const { url } = await post('/api/cases/' + id + '/checkout')
       window.location.assign(url)
@@ -116,7 +141,7 @@ export function AssessmentFlow() {
         {step === 'purchase' ? <>
           <p className="check-intro">Use the details on your receipt or statement. Keep card numbers and banking credentials private.</p>
           <fieldset className="field"><legend>Which payment network did you use?</legend><div className="choice-row">{networks.map(n => <label key={n}><input type="radio" name="network" value={n} checked={network === n} required onChange={() => { setNetwork(n); setConfirmed('') }} />{n}</label>)}</div></fieldset>
-          <Field label="What happened?"><select required value={scenario} onChange={e => {setScenario(e.target.value); setEventDate(''); setConfirmed('')}}><option value="">Choose a purchase problem</option>{scenarios.map(s => <option value={s.id} key={s.id}>{s.label}</option>)}</select></Field>
+          <ScenarioPicker value={scenario} change={value => { setScenario(value); setSellerIssue(''); setEventDate(''); setConfirmed('') }} />
           <Field label="Merchant or business name"><input required maxLength={100} value={merchant} onChange={e => setMerchant(e.target.value)} autoComplete="off" placeholder="Name on your receipt" /></Field>
           <div className="field-pair"><Field label="Disputed amount"><input type="number" required min={increment} step={increment} inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" /></Field>
           <Field label="Purchase currency"><select value={currency} onChange={e => setCurrency(e.target.value)}>{currencies.map(code => <option key={code}>{code}</option>)}</select></Field></div>
@@ -124,9 +149,10 @@ export function AssessmentFlow() {
           <Field label="Where was your card issued?"><select required value={country} onChange={e => setCountry(e.target.value)}><option value="">Select country or region</option>{countryOptions.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}</select></Field>
         </> : selected && <>
           <p className="check-intro">{selected.label} · {network}</p>
+          {scenario === 'misleading' && <fieldset className="field scenario-picker seller-path-picker"><legend>Which issue best describes the situation?</legend><div className="scenario-options">{sellerIssuePaths.map(([id, label]) => <button type="button" key={id} className={sellerIssue === id ? 'scenario-option selected' : 'scenario-option'} aria-pressed={sellerIssue === id} onClick={() => setSellerIssue(id)}><span className="scenario-label">{label}</span><span aria-hidden="true">→</span></button>)}</div></fieldset>}
           <Field label={selected.dateLabel}><input name="eventDate" required type="date" defaultValue={eventDate} onChange={e => setEventDate(e.target.value)} /></Field>
           {country === 'CN' && <ChoiceField label="Was the merchant also in mainland China?" value={domestic} change={setDomestic} />}
-          <ChoiceField label={network ? questionFor(scenario, network) : selected.question} value={confirmed} change={setConfirmed} />
+          <ChoiceField label={network ? questionFor(sellerIssue || scenario, network) : selected.question} value={confirmed} change={setConfirmed} />
           <ChoiceField label="Have you contacted the merchant about this issue?" value={contacted} change={setContacted} />
           {contacted === 'yes' && <Field label="When did you contact the merchant?"><input name="contactDate" type="date" required max={today} defaultValue={contactDate} onChange={e => setContactDate(e.target.value)} /></Field>}
           <ChoiceField label="Has the merchant already resolved the disputed amount in full?" value={resolved} change={setResolved} />
@@ -137,6 +163,7 @@ export function AssessmentFlow() {
       </form> : report && <>
         <p className="check-intro">{selected?.label} · {money.format(Number(amount))} · {network}</p>
         <section className="rule-box"><p className="check-kicker">Condition to discuss with your bank</p><h2>{report.code} · {report.condition}</h2><a href={report.sourceUrl} target="_blank" rel="noreferrer">{report.sourceTitle} ↗</a></section>
+        {report.immediateAction && <section className="urgent-box"><p className="check-kicker">Act now · free bank support</p><h2>Contact your bank’s fraud team</h2><p>{report.immediateAction}</p></section>}
         {report.status === 'potential' && <section className="purchase-box">
           <h2>Prepare your dispute package</h2>
           <p>A bank-ready letter, evidence checklist, timeline, and submission guide. Save your progress as your case develops.</p>

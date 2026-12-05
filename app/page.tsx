@@ -53,6 +53,12 @@ export default function Page() {
       window.location.replace('/cases' + window.location.hash)
     }
   }, [])
+  useEffect(() => {
+    if (!menuOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [menuOpen])
   return (
     <main className="page-shell">
       <ScrollMotion />
@@ -62,8 +68,9 @@ export default function Page() {
           <a href="#how-it-works">How it works</a><a href="#rules">Rules</a><a href="#pricing">Pricing</a><a href="/cases">My cases</a>
         </nav>
         <div className="header-actions"><a className="header-cta" href="/check">Check a dispute <Arrow /></a></div>
+        <a className="mobile-case-link" href="/cases">My cases</a>
         <button className="menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><span /><span /><span /></button>
-        {menuOpen && <nav className="mobile-menu" aria-label="Mobile navigation"><a href="#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a><a href="#rules" onClick={() => setMenuOpen(false)}>Rules</a><a href="#pricing" onClick={() => setMenuOpen(false)}>Pricing</a><a href="/cases">My cases</a><a href="/check">Check a dispute</a></nav>}
+        {menuOpen && <><button className="menu-backdrop" aria-label="Dismiss navigation menu" onClick={() => setMenuOpen(false)} /><nav className="mobile-menu" aria-label="Mobile navigation"><a href="#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a><a href="#rules" onClick={() => setMenuOpen(false)}>Rules</a><a href="#pricing" onClick={() => setMenuOpen(false)}>Pricing</a><a href="/cases" onClick={() => setMenuOpen(false)}>My cases</a><a href="/check" onClick={() => setMenuOpen(false)}>Check a dispute</a></nav></>}
       </header>
 
       <section className="hero" id="top">

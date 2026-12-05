@@ -67,6 +67,7 @@ export default function CaseWorkspace({ id, returning = false }: { id: string; r
 function PaidCase({ initial }: { initial: CaseRecord }) {
   const [record, setRecord] = useState(initial)
   const [draft, setDraft] = useState<Progress>(initial.progress)
+  const [letterDraft, setLetterDraft] = useState(initial.progress.letterDraft ?? '')
   const [saving, setSaving] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [notice, setNotice] = useState('')
@@ -94,6 +95,7 @@ function PaidCase({ initial }: { initial: CaseRecord }) {
         if (!response.ok) throw new Error('Reload failed')
         const current: CaseRecord = await response.json()
         setDraft(current.progress)
+        setLetterDraft(current.progress.letterDraft ?? '')
         setRecord(current)
         setNotice('This case changed in another window. The latest progress is shown. Please repeat your change.')
         return
@@ -111,10 +113,11 @@ function PaidCase({ initial }: { initial: CaseRecord }) {
   }
   async function copyLetter() {
     try {
-      await navigator.clipboard.writeText(content.letter.join('\n\n'))
+      await navigator.clipboard.writeText(editableLetter)
       setCopyStatus('Copied')
     } catch { setCopyStatus('Select the letter below to copy it manually.') }
   }
+  const editableLetter = letterDraft || content.generatedLetter.join('\n\n')
   const nextStep = draft.stage === 'resolved' ? 'Keep a copy of your bank’s decision.'
     : draft.stage !== 'preparing' ? 'Check for messages from your bank and record your next follow-up.'
     : draft.checked.length < assessment.evidence.length ? 'Gather the records below, then review your letter.'
@@ -140,9 +143,13 @@ function PaidCase({ initial }: { initial: CaseRecord }) {
       <label>Next follow-up<input type="date" disabled={saving} value={draft.followUp} onChange={e => update({ followUp: e.target.value })}/></label></div></section></div>
       <div className="case-save">{dirty && !saving && <button className="case-secondary" onClick={() => save(draft)}>Retry save</button>}<span role="status">{notice || (dirty ? 'Unsaved changes' : '')}</span></div></section>
     <section className="case-panel case-details"><div className="case-panel-title"><FileText/><h2>Inside your package</h2></div>
-      <details open><summary>Bank-facing dispute letter</summary><button type="button" className="case-secondary case-copy" onClick={copyLetter}>Copy letter</button> <span role="status">{copyStatus}</span><div className="case-letter">{content.letter.map((line,i) => <p key={i}>{line}</p>)}</div></details>
+      <details open><summary>Personalized bank-facing dispute letter</summary><p>Edit the draft with your name, contact details and any facts your bank should know. It is saved privately with your case when you leave the editor.</p><textarea className="case-letter-editor" value={editableLetter} onChange={e => setLetterDraft(e.target.value)} onBlur={() => update({ letterDraft: letterDraft.trim() ? letterDraft : undefined })} aria-label="Editable dispute letter" /><div className="case-letter-actions"><button type="button" className="case-secondary case-copy" onClick={copyLetter}>Copy letter</button> <span role="status">{copyStatus || (letterDraft ? 'Draft saved with your case' : 'Generated draft — personalize before sending')}</span></div></details>
+      <details open><summary>Case readiness check</summary><p>{content.readiness.length ? 'Resolve these items before submitting:' : 'Your package has the information currently needed for preparation.'}</p>{content.readiness.length ? <ul>{content.readiness.map(item => <li key={item}>{item}</li>)}</ul> : <p className="case-ready">Ready for your final review</p>}</details>
+      <details><summary>Evidence preparation instructions</summary><p>These are practical preparation notes. Your bank may request different or additional records.</p><ul className="case-evidence-guide">{content.evidencePreparation.map(item => <li key={item.item}><strong>{item.item}</strong><span>{item.instruction}</span></li>)}</ul></details>
       <details><summary>Applicable dispute rules</summary><h3>{assessment.code} · {assessment.condition}</h3><ul>{assessment.findings.map(f => <li key={f}>{f}</li>)}</ul><p>{assessment.deadline}</p><a className="case-link" href={assessment.sourceUrl} target="_blank" rel="noreferrer">{assessment.sourceTitle} <ArrowUpRight size={15}/></a><p>Final eligibility and deadlines are determined by your issuing bank.</p></details>
       <details><summary>Case timeline</summary><ul className="case-timeline">{content.timeline.map(item => <li key={item.date + item.label}><time>{dateLabel(item.date)}</time>{item.label}</li>)}</ul></details>
       <details><summary>Bank submission guide</summary><ol>{content.guide.map(step => <li key={step}>{step}</li>)}</ol></details>
+      <details><summary>Follow-up letter templates</summary><p>Copy a template, adjust the details, and send it through your bank’s official secure channel.</p>{Object.entries(content.templates).map(([key, value]) => <div className="case-template" key={key}><h3>{key === 'merchantFollowUp' ? 'Merchant follow-up' : key === 'bankInformation' ? 'Reply to a bank information request' : 'Request reconsideration after rejection'}</h3><pre>{value}</pre><button type="button" className="case-secondary" onClick={() => navigator.clipboard.writeText(value)}>Copy template</button></div>)}</details>
+      <details><summary>Responding to bank requests or rejection</summary><ul>{content.responseGuide.map(step => <li key={step}>{step}</li>)}</ul></details>
     </section></>
 }

@@ -13,15 +13,52 @@ test('every scenario has a uniquely keyed rule, official reference, and specific
   assert.equal(ruleCatalog.length, networks.length * scenarios.length)
   for (const network of networks) for (const { id: scenario } of scenarios) {
     const result = evaluate({ network, scenario, eventDate: scenario === 'recurring' ? '2026-10-01' : facts.eventDate })
-    assert.equal(result.status, 'potential', network + ' ' + scenario)
+    if (scenario === 'unauthorized') assert.equal(result.status, 'action', network + ' ' + scenario)
+    else if (scenario === 'other' || scenario === 'misleading') assert.equal(result.status, 'review', network + ' ' + scenario)
+    else assert.equal(result.status, 'potential', network + ' ' + scenario)
     assert.match(result.sourceUrl, /^https:\/\/(usa\.visa\.com|www\.mastercard\.com)\/.+#page=\d+$/)
     assert.ok(result.evidence.length >= 4)
   }
 })
 
 test('the SQL seed contains exactly the same versioned rules as the bundled engine', () => {
-  const sql = readFileSync(new URL('../supabase/migrations/202612040002_dispute_rules.sql', import.meta.url), 'utf8')
+const sql = readFileSync(new URL('../supabase/migrations/202612050002_rules_corrections.sql', import.meta.url), 'utf8')
   assert.deepEqual(JSON.parse(sql.split('$catalog$')[1]), ruleCatalog)
+})
+
+test('unauthorized transactions stay on the free fraud-reporting path', () => {
+  const result = evaluate({ scenario: 'unauthorized' })
+  assert.equal(result.packageEligible, false)
+  assert.equal(result.status, 'action')
+  assert.match(result.immediateAction, /fraud team/i)
+  assert.match(result.findings.join(' '), /immediately/i)
+})
+
+test('new dispute scenarios map to distinct network conditions', () => {
+  assert.equal(evaluate({ scenario: 'damaged' }).code, '13.3')
+  assert.equal(evaluate({ scenario: 'incorrect_amount' }).code, '12.5')
+  assert.equal(evaluate({ scenario: 'paid_other_method' }).code, '12.6')
+  assert.equal(evaluate({ network: 'Mastercard', scenario: 'damaged' }).code, '4853')
+  assert.equal(evaluate({ network: 'Mastercard', scenario: 'unauthorized' }).code, '4837')
+  assert.equal(evaluate({ network: 'Mastercard', scenario: 'incorrect_amount' }).code, '4834')
+  assert.equal(evaluate({ network: 'Mastercard', scenario: 'paid_other_method' }).code, '4834')
+  assert.equal(evaluate({ network: 'Mastercard', scenario: 'description' }).code, '4853')
+})
+
+test('generic seller allegations never auto-map to a fraud or merchandise code', () => {
+  for (const network of networks) {
+    const result = evaluate({ network, scenario: 'misleading' })
+    assert.equal(result.status, 'review')
+    assert.equal(result.packageEligible, false)
+    assert.equal(result.code, 'REVIEW')
+    assert.match(result.findings.join(' '), /non-delivery|counterfeit|defective|unauthorized/i)
+  }
+})
+
+test('business closure keeps the issuer waiting-period guidance', () => {
+  const result = evaluate({ network: 'Mastercard', scenario: 'business_closed', eventDate: '2026-12-03' })
+  assert.match(result.findings.join(' '), /5-day issuer waiting period/i)
+  assert.match(result.deadline, /2027-04-02/)
 })
 
 test('stale, future delivery, missing evidence, merchant contact and resolved facts cannot return a positive result', () => {

@@ -14,7 +14,7 @@ export async function PATCH(req: NextRequest, ctx: Context) {
     const row = await ownedCase(req, (await ctx.params).id)
     if (!row.paid) throw new ApiError(402, 'Payment confirmation is required to save case progress.')
     const body = await objectBody(req)
-    const progress = readProgress(body, row.assessment.evidence)
+    const progress = readProgress(body, row.assessment.evidence, row.progress)
     const expected = body.expectedProgress === undefined ? row.progress : body.expectedProgress
     const match = '&progress=eq.' + encodeURIComponent(JSON.stringify(expected))
     const updated = await db<{id: string}[]>('dispute_cases?select=id&paid=is.true&id=eq.' + row.id + match, 'PATCH', { progress }, true)
