@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, Download, FileText, Clock, ListChecks } from 'lucide-react'
 
 import { amountLabel, dateLabel, packageContent, stages, type CaseRecord, type Progress } from '@/lib/package-content'
+import { trackPurchaseOnce } from '@/lib/analytics'
 import { CaseShell } from './shell'
 
 export default function CaseWorkspace({ id, returning = false }: { id: string; returning?: boolean }) {
@@ -29,6 +30,7 @@ export default function CaseWorkspace({ id, returning = false }: { id: string; r
         if (!active) return
         setRecord(data)
         if (data.paid) {
+          trackPurchaseOnce(data.id)
           setState('ready'); setPolling(false)
           if (returning) window.history.replaceState(null, '', '/cases/' + id)
         } else {

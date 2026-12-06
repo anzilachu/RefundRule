@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { countryOptions, currencies, currencyPrecision, networks, scenarios, questionFor, type Assessment, type Facts } from '@/lib/rules'
+import { track } from '@/lib/analytics'
 
 type Step = 'purchase' | 'details' | 'report'
 type Choice = '' | 'yes' | 'no'
@@ -70,6 +71,7 @@ export function AssessmentFlow() {
   const title = step === 'purchase' ? 'Tell us about your purchase.' : step === 'details' ? 'What happened next?' : report?.title
   const today = new Date().toLocaleDateString('en-CA')
   const facts = { ...(country === 'CN' && domestic && { domestic: domestic === 'yes' }), network, scenario, currency, amount: Number(amount), country, merchant: merchant.trim(), purchaseDate, eventDate, contacted: contacted === 'yes', ...(contacted === 'yes' && { contactDate }), confirmed: confirmed === 'yes', resolved: resolved === 'yes' }
+  useEffect(() => { track('assessment_started') }, [])
   useEffect(() => {
     if (lastStep.current !== step) {
       heading.current?.focus()
@@ -103,6 +105,8 @@ export function AssessmentFlow() {
     try {
       const data = await post('/api/assess', submitted)
       setReport(data.assessment)
+      track('assessment_completed')
+      if (data.assessment?.status === 'potential') track('eligible_assessment')
       setAssessedFacts(submitted as Partial<Facts>)
       setSaved(null)
       move('report')
@@ -117,6 +121,7 @@ export function AssessmentFlow() {
       const id = saved ?? (await post('/api/cases', { answers: assessedFacts ?? facts })).id
       setSaved(id)
       const { url } = await post('/api/cases/' + id + '/checkout')
+      track('begin_checkout')
       window.location.assign(url)
     } catch (err) { setError(err instanceof Error ? err.message : 'Please try again.') }
     finally { setBusy(false) }

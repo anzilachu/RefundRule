@@ -1,6 +1,7 @@
 import localFont from 'next/font/local'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import { Analytics } from './analytics'
 
 const geist = localFont({ src: './fonts/geist-latin.woff2', weight: '100 900', variable: '--font-geist' })
 const geistMono = localFont({ src: './fonts/geist-mono-latin.woff2', weight: '100 900', variable: '--font-geist-mono' })
@@ -28,6 +29,7 @@ export default function RootLayout({
     <html lang="en" className="bg-background">
       <body className={`${geist.variable} ${geistMono.variable} font-sans antialiased`}>
         {children}
+        <Analytics />
       </body>
     </html>
   )

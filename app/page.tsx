@@ -1,6 +1,5 @@
 'use client'
 
-import { Analytics } from '@vercel/analytics/next'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { LandingSections } from './landing-sections'
 import { ScrollMotion } from './scroll-motion'
@@ -95,7 +94,6 @@ export default function Page() {
         <AnalysisCard />
       </section>
       <LandingSections />
-      {process.env.NODE_ENV === 'production' && <Analytics />}
     </main>
   )
 }
