@@ -35,9 +35,10 @@ export default function CaseWorkspace({ id, returning = false }: { id: string; r
           if (returning) window.history.replaceState(null, '', '/cases/' + id)
         } else {
           setState('pending')
-          // Webhook delivery can take a little longer than the checkout redirect.
-          // Keep checking for two minutes before asking the customer to retry manually.
-          const again = returning && attempt < 40
+          // The hosted checkout can redirect before Dodo delivers the signed
+          // webhook. Keep checking the server-side paid flag for up to ten
+          // minutes; the browser never unlocks a case from the redirect alone.
+          const again = returning && attempt < 120
           setPolling(again)
           if (again) timer = setTimeout(() => load(attempt + 1), 3000)
         }
@@ -60,8 +61,8 @@ export default function CaseWorkspace({ id, returning = false }: { id: string; r
     {state === 'loading' && <><h1>Opening your case…</h1><p>Checking your private case and payment status.</p></>}
     {state === 'locked' && <><h1>Open your case</h1><p>Verify the email you used at checkout to access this case.</p><a className="case-cta" href="/cases">Verify checkout email</a></>}
     {state === 'error' && <><h1>We couldn’t load your case</h1><p>Check your connection and try again.</p><button className="case-cta" onClick={() => setRefresh(n => n + 1)}>Try again</button></>}
-    {state === 'pending' && <><span className="case-status"><Clock size={16}/> Awaiting confirmation</span><h1>{returning ? 'Checking your payment' : 'Your package is waiting'}</h1><p>{polling ? 'Waiting for Dodo Payments to confirm your purchase. This page updates automatically.' : 'Your package opens as soon as payment is confirmed. If you already paid, refresh the status or return here later.'}</p>
-      <div className="case-actions"><button className="case-secondary" onClick={() => setRefresh(n => n + 1)}>Refresh status</button>{!polling && <button className="case-cta" disabled={retrying} onClick={checkout}>{retrying ? 'Opening checkout…' : 'Open $3 checkout'}</button>}</div></>}
+    {state === 'pending' && <><span className="case-status"><Clock size={16}/> Awaiting confirmation</span><h1>{returning ? 'Checking your payment' : 'Your package is waiting'}</h1><p>{polling ? 'Dodo Payments is confirming your purchase. This page checks the verified server record automatically.' : 'Your payment may still be reaching our secure confirmation service. Refresh here, or open My cases with the checkout email once confirmation arrives.'}</p>
+      <div className="case-actions"><button className="case-secondary" onClick={() => setRefresh(n => n + 1)}>Refresh status</button><a className="case-secondary" href="/cases">Open My cases</a>{!polling && <button className="case-cta" disabled={retrying} onClick={checkout}>{retrying ? 'Opening checkout…' : 'Open $3 checkout'}</button>}</div></>}
     {error && <p role="alert">{error}</p>}
   </section></CaseShell>
 }
