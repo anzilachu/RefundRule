@@ -17,6 +17,15 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const scenarioGroups = Array.from(new Set(scenarios.map(scenario => scenario.category)))
+const categoryIcons: Record<string, string> = {
+  'Products & digital purchases': '▱',
+  'Services & subscriptions': '◌',
+  'Travel & bookings': '⌁',
+  'Payments & billing': '⊕',
+  'Products & services': '◇',
+  'Payments & fraud': '◈',
+  Other: '⋯',
+}
 const sellerIssuePaths = [
   ['undelivered', 'The order never arrived'],
   ['counterfeit', 'The item may be counterfeit'],
@@ -26,12 +35,13 @@ const sellerIssuePaths = [
 ] as const
 
 function ScenarioPicker({ value, change }: { value: string; change: (value: string) => void }) {
-  return <fieldset className="field scenario-picker"><legend>What happened?</legend><div className="scenario-groups">
-    {scenarioGroups.map(category => <section className="scenario-group" key={category} aria-labelledby={'scenario-' + category}>
-      <h2 id={'scenario-' + category}>{category}</h2>
-      <div className="scenario-options">{scenarios.filter(scenario => scenario.category === category).map(scenario => <button type="button" key={scenario.id} className={value === scenario.id ? 'scenario-option selected' : 'scenario-option'} aria-pressed={value === scenario.id} onClick={() => change(scenario.id)}><span className="scenario-label">{scenario.label}</span><span aria-hidden="true">→</span></button>)}</div>
-    </section>)}
-  </div></fieldset>
+  const selected = scenarios.find(scenario => scenario.id === value)
+  const [activeCategory, setActiveCategory] = useState(selected?.category ?? '')
+  useEffect(() => { if (selected) setActiveCategory(selected.category) }, [selected?.category])
+  if (selected) return <div className="field scenario-picker"><span className="scenario-field-label">What happened?</span><div className="scenario-selected"><span className="scenario-selected-icon" aria-hidden="true">{categoryIcons[selected.category] ?? '•'}</span><span className="scenario-selected-text">{selected.label}</span><button type="button" className="scenario-change" onClick={() => { setActiveCategory(selected.category); change('') }}>Change</button></div></div>
+  return <fieldset className="field scenario-picker"><legend>What happened?</legend><div className="category-options" aria-label="Dispute categories">
+    {scenarioGroups.map(category => <button type="button" key={category} className={activeCategory === category ? 'category-option selected' : 'category-option'} aria-expanded={activeCategory === category} onClick={() => setActiveCategory(activeCategory === category ? '' : category)}><span className="category-icon" aria-hidden="true">{categoryIcons[category] ?? '•'}</span><span className="category-label">{category}</span><span className="category-chevron" aria-hidden="true">{activeCategory === category ? '−' : '+'}</span></button>)}
+  </div>{activeCategory && <div className="scenario-options" aria-label={activeCategory + ' scenarios'}>{scenarios.filter(scenario => scenario.category === activeCategory).map(scenario => <button type="button" key={scenario.id} className="scenario-option" onClick={() => change(scenario.id)}><span className="scenario-label">{scenario.label}</span><span aria-hidden="true">→</span></button>)}</div>}</fieldset>
 }
 
 async function post(path: string, body?: unknown) {
