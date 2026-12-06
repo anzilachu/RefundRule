@@ -5,6 +5,11 @@ import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { GA_MEASUREMENT_ID, analyticsConsent, setAnalyticsConsent, track } from '@/lib/analytics'
 
+// Google Consent Mode applies the stricter default only in regions where
+// consent requirements commonly apply. Visitors elsewhere get standard
+// standard GA4 measurement without an interrupting banner.
+const restrictedRegions = ['AT','BE','BG','CH','CY','CZ','DE','DK','EE','ES','FI','FR','GB','GR','HR','HU','IE','IS','IT','LI','LT','LU','LV','MT','NL','NO','PL','PT','RO','SE','SI','SK']
+
 export function Analytics() {
   const pathname = usePathname()
   const [consent, setConsent] = useState<'unknown' | 'granted' | 'denied'>('unknown')
@@ -24,7 +29,7 @@ export function Analytics() {
   }, [loaded, consent, pathname])
 
   useEffect(() => {
-    if (loaded && window.gtag) window.gtag('consent', 'update', { analytics_storage: consent === 'granted' ? 'granted' : 'denied' })
+    if (loaded && window.gtag && consent !== 'unknown') window.gtag('consent', 'update', { analytics_storage: consent === 'granted' ? 'granted' : 'denied' })
   }, [loaded, consent])
 
   function accept() {
@@ -40,7 +45,7 @@ export function Analytics() {
 
   return <>
     {consent !== 'denied' && <>
-      <Script id="refundrule-ga4-init" strategy="afterInteractive">{`window.dataLayer = window.dataLayer || []; window.gtag = window.gtag || function(){ window.dataLayer.push(arguments); }; window.gtag('consent', 'default', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', wait_for_update: 500 });`}</Script>
+      <Script id="refundrule-ga4-init" strategy="afterInteractive">{`window.dataLayer = window.dataLayer || []; window.gtag = window.gtag || function(){ window.dataLayer.push(arguments); }; window.gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' }); window.gtag('consent', 'default', { analytics_storage: 'denied', region: ${JSON.stringify(restrictedRegions)}, wait_for_update: 500 });`}</Script>
       <Script id="refundrule-ga4" src={'https://www.googletagmanager.com/gtag/js?id=' + GA_MEASUREMENT_ID} strategy="afterInteractive" onLoad={() => {
         window.dataLayer = window.dataLayer || []
         window.gtag = window.gtag || ((...args: unknown[]) => { window.dataLayer?.push(args) })
@@ -48,7 +53,7 @@ export function Analytics() {
         const debugMode = new URLSearchParams(window.location.search).get('rr_debug') === '1'
         window.gtag('js', new Date())
         window.gtag('config', GA_MEASUREMENT_ID, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false, ads_data_redaction: true, anonymize_ip: true, ...(debugMode ? { debug_mode: true } : {}) })
-        window.gtag('consent', 'update', { analytics_storage: granted ? 'granted' : 'denied' })
+        if (granted) window.gtag('consent', 'update', { analytics_storage: 'granted' })
         setLoaded(true)
       }} />
     </>}
