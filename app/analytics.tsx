@@ -45,8 +45,9 @@ export function Analytics() {
         window.dataLayer = window.dataLayer || []
         window.gtag = window.gtag || ((...args: unknown[]) => { window.dataLayer?.push(args) })
         const granted = analyticsConsent() === 'granted'
+        const debugMode = new URLSearchParams(window.location.search).get('rr_debug') === '1'
         window.gtag('js', new Date())
-        window.gtag('config', GA_MEASUREMENT_ID, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false, ads_data_redaction: true, anonymize_ip: true })
+        window.gtag('config', GA_MEASUREMENT_ID, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false, ads_data_redaction: true, anonymize_ip: true, ...(debugMode ? { debug_mode: true } : {}) })
         window.gtag('consent', 'update', { analytics_storage: granted ? 'granted' : 'denied' })
         setLoaded(true)
       }} />
