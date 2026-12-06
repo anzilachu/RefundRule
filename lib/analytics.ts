@@ -9,8 +9,11 @@ declare global {
 }
 
 export function analyticsConsent() {
-  if (typeof window === 'undefined') return false
-  try { return window.localStorage.getItem(CONSENT_KEY) === 'granted' } catch { return false }
+  if (typeof window === 'undefined') return 'denied' as const
+  try {
+    const value = window.localStorage.getItem(CONSENT_KEY)
+    return value === 'denied' ? 'denied' : value === 'granted' ? 'granted' : 'unknown'
+  } catch { return 'unknown' as const }
 }
 
 export function setAnalyticsConsent(value: 'granted' | 'denied') {
@@ -18,12 +21,12 @@ export function setAnalyticsConsent(value: 'granted' | 'denied') {
 }
 
 export function track(event: string, params: Record<string, string | number | boolean> = {}) {
-  if (!analyticsConsent() || typeof window === 'undefined' || typeof window.gtag !== 'function') return
+  if (analyticsConsent() === 'denied' || typeof window === 'undefined' || typeof window.gtag !== 'function') return
   window.gtag('event', event, params)
 }
 
 export function trackPurchaseOnce(caseId: string) {
-  if (typeof window === 'undefined' || !analyticsConsent()) return
+  if (typeof window === 'undefined' || analyticsConsent() === 'denied') return
   const key = 'refundrule_purchase_recorded:' + caseId
   try {
     if (window.localStorage.getItem(key) === '1') return
